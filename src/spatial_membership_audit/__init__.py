@@ -1,12 +1,24 @@
-"""Depth-standardized rarefaction-extrapolation, conditional coverage matching, DUA inference, and stability weighting."""
+"""Classifier-aware coverage standardization, pre-analytic auditing, DUA inference, and reference calibration (v4.1)."""
+from .cluster_inference import (
+    ClusterSignFlipResult,
+    WildClusterInteractionResult,
+    cluster_sign_flip_test,
+    holm_adjust,
+    wild_cluster_bootstrap_interaction,
+)
 from .coverage_matching import (
     ConditionalInstability,
     CoverageMatchResult,
+    ResidualDisagreementResult,
     SplitHalfCurve,
+    SplitHalfDecomposition,
     build_split_half_curve,
+    compute_residual_disagreement,
     conditional_instability_metrics,
+    eval_split_half_curve,
     match_split_half_coverage,
     split_half_disagreement,
+    split_half_nonconcordance,
 )
 from .depth_matching import (
     AutoQSelection,
@@ -15,6 +27,15 @@ from .depth_matching import (
     marginal_depth_ratio,
     select_auto_q,
     thin_histogram_summary,
+)
+from .diagnostics import (
+    AssayPairCandidateResult,
+    MatchingRecommendation,
+    QualityWarningReport,
+    audit_colocalization_warnings,
+    expected_half_empty_fraction,
+    recommend_matching_strategy,
+    select_assay_pair_arm,
 )
 from .dua_inference import (
     DUAResult,
@@ -34,6 +55,13 @@ from .extrapolation import (
     summarize_thinning_ladder,
     target_noise_coordinate,
 )
+from .reference_calibration import (
+    MatchedReferenceResult,
+    WilksToleranceCutoff,
+    evaluate_matched_reference,
+    wilks_tolerance_cutoffs,
+    wilks_tolerance_tail_count,
+)
 from .stability_weighting import (
     StabilityWeightedResult,
     cell_stability_weights,
@@ -42,48 +70,74 @@ from .stability_weighting import (
 )
 from .standardize import (
     DEFAULT_PROTOCOL_V3,
+    DEFAULT_PROTOCOL_V4,
     StandardizedComparison,
     get_default_protocol_v3,
+    get_default_protocol_v4,
     standardize_colocalization_anndata,
 )
 
-__version__ = "3.0.0"
+__version__ = "4.1.0"
 
 __all__ = [
     "__version__",
+    "AssayPairCandidateResult",
     "AutoQSelection",
     "BidirectionalMatch",
+    "ClusterSignFlipResult",
     "ConditionalInstability",
     "CoverageMatchResult",
     "DEFAULT_PROTOCOL_V3",
+    "DEFAULT_PROTOCOL_V4",
     "DUAResult",
     "ExtrapolationResult",
+    "MatchedReferenceResult",
+    "MatchingRecommendation",
+    "QualityWarningReport",
+    "ResidualDisagreementResult",
     "SplitHalfCurve",
+    "SplitHalfDecomposition",
     "StabilityWeightedResult",
     "StandardizedComparison",
     "ThinningLadder",
+    "WildClusterInteractionResult",
+    "WilksToleranceCutoff",
+    "audit_colocalization_warnings",
     "bidirectional_retention",
     "build_extrapolation_guardrail",
     "build_split_half_curve",
     "cell_stability_weights",
+    "cluster_sign_flip_test",
+    "compute_residual_disagreement",
     "conditional_instability_metrics",
     "conformal_prediction_band",
     "decompose_dua_uncertainty",
+    "eval_split_half_curve",
+    "evaluate_matched_reference",
     "exact_perm_z_from_draws",
     "exact_weighted_perm_pair",
+    "expected_half_empty_fraction",
     "extrapolate_ladder",
     "get_default_protocol_v3",
+    "get_default_protocol_v4",
+    "holm_adjust",
     "joint_perm_pairs_from_draws",
     "marginal_depth_ratio",
     "match_split_half_coverage",
     "noise_coordinate",
+    "recommend_matching_strategy",
+    "select_assay_pair_arm",
     "select_auto_q",
     "select_mitm_target_depth",
     "split_half_disagreement",
+    "split_half_nonconcordance",
     "stability_weighted_colocalization",
     "standardize_colocalization_anndata",
     "summarize_dua_draws",
     "summarize_thinning_ladder",
     "target_noise_coordinate",
     "thin_histogram_summary",
+    "wild_cluster_bootstrap_interaction",
+    "wilks_tolerance_cutoffs",
+    "wilks_tolerance_tail_count",
 ]

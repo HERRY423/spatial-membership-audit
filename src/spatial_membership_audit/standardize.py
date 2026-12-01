@@ -36,11 +36,18 @@ from scipy import sparse
 from .adapters import validate_counts
 from .coverage_matching import (
     build_split_half_curve,
+    compute_residual_disagreement,
     conditional_instability_metrics,
     match_split_half_coverage,
     split_half_disagreement,
+    split_half_nonconcordance,
 )
 from .depth_matching import select_auto_q
+from .diagnostics import (
+    audit_colocalization_warnings,
+    expected_half_empty_fraction,
+    recommend_matching_strategy,
+)
 from .dua_inference import joint_perm_pairs_from_draws
 from .ecosystem import build_graph
 from .extrapolation import (
@@ -108,6 +115,46 @@ def _freeze_mapping(obj: Any) -> Any:
 
 
 DEFAULT_PROTOCOL_V3 = _freeze_mapping(get_default_protocol_v3())
+
+
+def get_default_protocol_v4() -> dict[str, Any]:
+    """Return a fresh JSON-serializable copy of the frozen v4.0 default protocol.
+
+    Upgrades v3.0 by:
+      1. Replacing legacy raw disagreement (which counts ``UNRESOLVED == UNRESOLVED`` as
+         agreement and inverts on sparse assays) with resolved non-concordance
+         ``psi_tilde(q) = delta(q) + (1 - delta(q)) * psi_res(q)``;
+      2. Adding automatic one-sided (``q0 = 1.0``) fallback on lower-boundary clamping;
+      3. Including outcome-free pre-analytic auditing (residual ``Delta psi_tilde``,
+         SNR direction-reversal detection, and joint severe-depth + SNR / half-dropout
+         warnings);
+      4. Adding cluster-robust patient-group sign-flip and wild cluster bootstrap
+         inference as first-class software modules.
+    """
+    proto = get_default_protocol_v3()
+    proto["protocol_version"] = "4.0.0"
+    proto["primary_cross_platform"].update(
+        {
+            "disagreement_metric": "resolved_nonconcordance",
+            "auto_onesided_on_clamp": True,
+        }
+    )
+    proto["pre_analytic_audit"] = {
+        "delta_psi_pilot_cut_pp": 5.0,
+        "joint_depth_ratio_max": 0.15,
+        "joint_snr_fold_min": 3.0,
+        "max_dropout_or_half_empty": 0.50,
+        "detect_snr_direction_reversal": True,
+    }
+    proto["cluster_inference"] = {
+        "within_track": "cluster_sign_flip_exact_or_mc_49999",
+        "multiplicity": "holm",
+        "track_heterogeneity": "null_imposed_rademacher_wild_cluster_bootstrap",
+    }
+    return proto
+
+
+DEFAULT_PROTOCOL_V4 = _freeze_mapping(get_default_protocol_v4())
 
 
 @dataclass(frozen=True)
@@ -468,6 +515,9 @@ def standardize_colocalization_anndata(
     split_half_max_cells: int | None = 10000,
     split_half_enforce_monotone: bool = True,
     split_half_min_q: float = 0.05,
+    disagreement_metric: str = "resolved_nonconcordance",
+    auto_onesided_on_clamp: bool = False,
+    snr_proxy_fold: float | None = None,
     stability_q: float = 0.75,
     stability_power: float = 1.0,
     unresolved_label: str = "UNRESOLVED",
@@ -629,10 +679,14 @@ def standardize_colocalization_anndata(
             metadata={"n_shared_genes": len(gene_names), "n_draws": int(n_draws), "pairing": pairing, "q0": float(q0)},
         )
 
-    # Mode 3: Conditional split-half coverage matching (v3 primary default)
+    # Mode 3: Conditional split-half coverage matching (v3/v4 primary default)
     if mode in ("split_half", "coverage"):
+        if disagreement_metric not in ("resolved_nonconcordance", "raw_disagreement"):
+            raise ValueError("disagreement_metric must be 'resolved_nonconcordance' or 'raw_disagreement'")
         q_grid = sorted({float(q) for q in split_half_grid} | {1.0, float(q0)})
         psi_a_vals, psi_b_vals = [], []
+        do_a_vals, do_b_vals = [], []
+        res_a_vals, res_b_vals = [], []
         idx_probe_a = _stratified_probe_indices(reg_a, split_half_max_cells, rng)
         idx_probe_b = _stratified_probe_indices(reg_b, split_half_max_cells, rng)
         probe_counts_a = counts_a[idx_probe_a] if idx_probe_a is not None else counts_a
@@ -645,28 +699,51 @@ def standardize_colocalization_anndata(
                 c1, c2 = _multinomial_split_half(probe_counts_a, qv, rng)
                 ha_list.append(_call_classifier(classifier_fn, c1, gene_names, unresolved_label=unresolved_label))
                 hb_list.append(_call_classifier(classifier_fn, c2, gene_names, unresolved_label=unresolved_label))
-            psi_a, u_a, _ = split_half_disagreement(np.vstack(ha_list), np.vstack(hb_list), classifiable_mask=mask_a)
-            psi_a_vals.append(psi_a)
+            dec_a = split_half_nonconcordance(
+                np.vstack(ha_list), np.vstack(hb_list), classifiable_mask=mask_a, unresolved_label=unresolved_label
+            )
+            psi_a_vals.append(dec_a.nonconcordance if disagreement_metric == "resolved_nonconcordance" else dec_a.raw_disagreement)
+            do_a_vals.append(dec_a.dropout_rate)
+            res_a_vals.append(dec_a.resolved_disagreement)
 
             ha_list, hb_list = [], []
             for _ in range(int(split_half_reps)):
                 c1, c2 = _multinomial_split_half(probe_counts_b, qv, rng)
                 ha_list.append(_call_classifier(classifier_fn, c1, gene_names, unresolved_label=unresolved_label))
                 hb_list.append(_call_classifier(classifier_fn, c2, gene_names, unresolved_label=unresolved_label))
-            psi_b, u_b, _ = split_half_disagreement(np.vstack(ha_list), np.vstack(hb_list), classifiable_mask=mask_b)
-            psi_b_vals.append(psi_b)
+            dec_b = split_half_nonconcordance(
+                np.vstack(ha_list), np.vstack(hb_list), classifiable_mask=mask_b, unresolved_label=unresolved_label
+            )
+            psi_b_vals.append(dec_b.nonconcordance if disagreement_metric == "resolved_nonconcordance" else dec_b.raw_disagreement)
+            do_b_vals.append(dec_b.dropout_rate)
+            res_b_vals.append(dec_b.resolved_disagreement)
 
         curve_a = build_split_half_curve(
             q_grid,
             psi_a_vals,
             unresolved_frac=float(1.0 - mask_a.mean()),
             enforce_monotone=split_half_enforce_monotone,
+            metric=disagreement_metric,
+            dropout_vals=do_a_vals,
+            resolved_disagreement_vals=res_a_vals,
         )
         curve_b = build_split_half_curve(
             q_grid,
             psi_b_vals,
             unresolved_frac=float(1.0 - mask_b.mean()),
             enforce_monotone=split_half_enforce_monotone,
+            metric=disagreement_metric,
+            dropout_vals=do_b_vals,
+            resolved_disagreement_vals=res_b_vals,
+        )
+        sel_depth = select_auto_q(tot_a, tot_b, pairing=pairing, sym_q=q0, balance_threshold=1.0)
+        resid = compute_residual_disagreement(
+            curve_a,
+            curve_b,
+            sel_depth.q_a,
+            sel_depth.q_b,
+            medpos_a=s_a,
+            medpos_b=s_b,
         )
         cm = match_split_half_coverage(
             curve_a,
@@ -674,6 +751,30 @@ def standardize_colocalization_anndata(
             pairing=pairing,
             q0=q0,
             min_q=split_half_min_q,
+            auto_onesided_on_clamp=auto_onesided_on_clamp,
+        )
+        he_max = max(
+            expected_half_empty_fraction(tot_a, sel_depth.q_a),
+            expected_half_empty_fraction(tot_b, sel_depth.q_b),
+        )
+        do_max = max(
+            v for v in (resid.dropout_a_at_depth, resid.dropout_b_at_depth) if math.isfinite(v)
+        ) if (math.isfinite(resid.dropout_a_at_depth) or math.isfinite(resid.dropout_b_at_depth)) else None
+        warn_rep = audit_colocalization_warnings(
+            depth_ratio=sel_depth.ratio_medpos,
+            snr_proxy_fold=snr_proxy_fold,
+            max_half_empty_fraction=he_max,
+            max_dropout_rate=do_max,
+            curve_inverted=bool(curve_a.curve_inverted or curve_b.curve_inverted),
+            depth_rate_outside_grid=bool((not resid.in_grid_a) or (not resid.in_grid_b)),
+            boundary_clamped=bool(cm.clamped),
+        )
+        rec = recommend_matching_strategy(
+            endpoint="cross_assay_agreement",
+            delta_psi_pp=resid.delta_psi_pp,
+            direction_reversed=resid.direction_reversed,
+            warnings=warn_rep,
+            onesided_unclamped=bool(cm.fallback_to_onesided and not cm.clamped),
         )
 
         draws_a = (
@@ -705,13 +806,28 @@ def standardize_colocalization_anndata(
                 "noisier_side": cm.noisier_side,
                 "medpos_a": s_a,
                 "medpos_b": s_b,
+                "depth_ratio": sel_depth.ratio_medpos,
+                "q_depth_a": sel_depth.q_a,
+                "q_depth_b": sel_depth.q_b,
+                "delta_psi_pp": resid.delta_psi_pp,
+                "direction_reversed": resid.direction_reversed,
+                "dropout_a_at_depth": resid.dropout_a_at_depth,
+                "dropout_b_at_depth": resid.dropout_b_at_depth,
+                "max_half_empty_fraction": he_max,
                 "clamped": cm.clamped,
+                "fallback_to_onesided": cm.fallback_to_onesided,
+                "disagreement_metric": disagreement_metric,
+                "curve_inverted_a": curve_a.curve_inverted,
+                "curve_inverted_b": curve_b.curve_inverted,
+                "active_warnings": list(warn_rep.active_warnings),
+                "recommended_action": rec.action,
             },
             metadata={
                 "n_shared_genes": len(gene_names),
                 "n_draws": int(n_draws),
-                "pairing": pairing,
+                "pairing": cm.pairing,
                 "q0": float(q0),
+                "disagreement_metric": disagreement_metric,
                 "n_probe_cells_a": int(probe_counts_a.shape[0]),
                 "n_probe_cells_b": int(probe_counts_b.shape[0]),
             },

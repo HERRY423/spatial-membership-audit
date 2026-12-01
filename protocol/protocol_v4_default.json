@@ -1,0 +1,72 @@
+{
+  "protocol_version": "4.0.0",
+  "frozen_stage": "BEFORE_DUCHINI_EAPEN_EXT_AND_CERVILLA_EXTRACTION",
+  "predecessor_frozen_tag": "v3.0.0-protocol-freeze-20261125",
+  "upgrade_rationale": "Replaces raw split-half disagreement (which counted UNRESOLVED==UNRESOLVED as agreement and inverted on sparse assays such as tTMA2, N-A, N-B, and Xenium PR1) with resolved non-concordance psi_tilde(q) = delta(q) + (1 - delta(q)) * psi_res(q); adds automatic one-sided q0=1.0 fallback on lower-boundary clamping, pre-analytic SNR direction-reversal and joint warning auditing, and cluster-robust patient-group sign-flip / wild cluster bootstrap inference.",
+  "primary_cross_platform": {
+    "mode": "split_half",
+    "disagreement_metric": "resolved_nonconcordance",
+    "pairing": "both",
+    "auto_onesided_on_clamp": true,
+    "q0": 0.75,
+    "n_draws": 20,
+    "split_half_grid": [1.0, 0.85, 0.75, 0.65, 0.5, 0.35, 0.25, 0.15, 0.1],
+    "split_half_max_cells": 10000,
+    "split_half_reps": 3,
+    "split_half_enforce_monotone": true,
+    "split_half_min_q": 0.05,
+    "ratio_estimator": "zero_inclusive_mean_o_over_mean_e",
+    "availability_threshold": 0.9,
+    "inference": "synchronized_joint_permutation",
+    "n_permutations_cohort": 199,
+    "n_permutations_single_unit": 999,
+    "pvalue_formula": "phipson_smyth_plus_one",
+    "radius_um": 25.0
+  },
+  "pre_analytic_audit": {
+    "delta_psi_pilot_cut_pp": 5.0,
+    "joint_depth_ratio_max": 0.15,
+    "joint_snr_fold_min": 3.0,
+    "max_dropout_or_half_empty": 0.5,
+    "detect_snr_direction_reversal": true
+  },
+  "secondary_moderate_gap": {
+    "mode": "mitm",
+    "mitm_mode": "geometric",
+    "extrap_method": "hier_eb",
+    "extrap_scale": "inv_sqrtd",
+    "ladder_qs": [1.0, 0.85, 0.75, 0.65, 0.5],
+    "min_median_depth": 2.0,
+    "recommended_min_median_depth": 25.0,
+    "max_cond_flip_rate": 0.45,
+    "fallback_mode": "rarefaction"
+  },
+  "single_specimen_map": {
+    "mode": "stability_weighted",
+    "stability_q": 0.75,
+    "stability_power": 1.0,
+    "n_draws": 20
+  },
+  "cluster_inference": {
+    "within_track": "cluster_sign_flip_exact_or_mc_49999",
+    "multiplicity": "holm",
+    "track_heterogeneity": "null_imposed_rademacher_wild_cluster_bootstrap"
+  },
+  "prospective_v4_cohorts": {
+    "duchini_2026_xenium_comet": {
+      "source_doi": "10.5281/zenodo.21713660",
+      "design": "4 FFPE cores with same-section Xenium RNA + COMET cyclic IF, evaluated on both Xenium masks and independent COMET masks under controlled 4x thinning (q=0.25) and single-specimen native stability weighting"
+    },
+    "eapen_2026_xenium_imc_extension": {
+      "source_geo": "GSE335552",
+      "source_figshare": "10.6084/m9.figshare.32671185",
+      "new_specimens": ["M131T", "M131N", "M397T"],
+      "design": "Zero-leakage DNA registration + independent watershed IMC segmentation pooled with archived M242T (N=4 same-section specimens)"
+    },
+    "cervilla_2026_genome_biology_serial": {
+      "source_doi_xenium_cosmx": "10.5281/zenodo.17986017",
+      "source_doi_xenium_panels": "10.5281/zenodo.18000256",
+      "design": "Independent 6-cancer FFPE serial-section benchmark spanning both cross-platform (Xenium vs CosMx, expected high-Delta-psi branch) and cross-panel (XeniumMT vs Xenium5K, expected low-Delta-psi branch) pooled with SPATCH (N=3) to evaluate donor-level exact inference beyond N=3"
+    }
+  }
+}

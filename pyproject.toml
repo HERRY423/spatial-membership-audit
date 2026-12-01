@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spatial-membership-audit"
-version = "3.0.0"
-description = "Depth-standardized rarefaction-extrapolation, conditional coverage matching, joint-permutation DUA inference, and stability weighting for spatial colocalization"
+version = "4.1.0"
+description = "Classifier-aware coverage standardization, pre-analytic diagnostic auditing, cluster-robust inference, and stability weighting for spatial colocalization"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

@@ -1,6 +1,7 @@
 """Unit tests for custom_rules, action_guide, and standard_ecosystem modules."""
 from __future__ import annotations
 
+import os
 import pathlib
 import tempfile
 import unittest
@@ -289,9 +290,18 @@ class TestActionGuide(unittest.TestCase):
             self.assertTrue(row["is_non_monotonic_trajectory"])
 
     def test_saved_1728_breast_curve_triage(self):
-        curve_csv = pathlib.Path(
-            r"C:\Reproducution\manuscript\bioinformatics_v64_2026-10-29\evidence\curve\p_curve_records.csv"
-        )
+        env_path = os.environ.get("SMA_SAVED_CURVE_CSV")
+        if env_path:
+            curve_csv = pathlib.Path(env_path)
+        else:
+            curve_csv = (
+                pathlib.Path(__file__).resolve().parents[3]
+                / "manuscript"
+                / "bioinformatics_v64_2026-10-29"
+                / "evidence"
+                / "curve"
+                / "p_curve_records.csv"
+            )
         if not curve_csv.exists():
             self.skipTest("Saved p_curve_records.csv not present")
         df = pd.read_csv(curve_csv)
@@ -429,7 +439,7 @@ class TestStandardEcosystem(unittest.TestCase):
         self.assertIn("spatial_membership_audit_squidpy", self.adata.uns)
 
         # Test Giotto bundle preparation and export
-        local_tmp_root = pathlib.Path(r"C:\Reproducution\software\spatial_membership_audit\tests")
+        local_tmp_root = pathlib.Path(__file__).resolve().parent
         with tempfile.TemporaryDirectory(dir=local_tmp_root) as tmpdir:
             out_path = pathlib.Path(tmpdir) / "giotto_export"
             bundle = prepare_giotto_audit_bundle(

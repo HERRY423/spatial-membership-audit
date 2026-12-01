@@ -2,6 +2,27 @@
 
 All notable changes to `spatial-membership-audit` are documented in this file.
 
+## [4.1.0] - 2026-12-01
+
+### Added
+- **Equal-retention stability ordering diagnostic (`coverage_matching.py`, `diagnostics.py`)**: Extended `ResidualDisagreementResult` and `compute_residual_disagreement` with `common_q` (default `0.75`), `psi_a_at_common_q`, `psi_b_at_common_q`, `signed_psi_a_minus_b_common_q_pp`, and `direction_reversed_common_q`, and added `use_common_q_flag` to `recommend_matching_strategy` while preserving the historical frozen v4.0 depth-matched flag by default.
+- **Opt-in retrospective assay-pair candidate (`diagnostics.py`)**: Integrated `AssayPairCandidateResult` and `select_assay_pair_arm` covering the three studied serial-tumor kit combinations (`xenium_mt_377`/`cosmx_universal_1k`, `xenium_prime_5k`/`cosmx_6k`, `xenium_mt_377`/`xenium_prime_5k`) with explicit `report_both` abstention for unstudied kits, other endpoints, or failed/unknown pre-outcome QC.
+- **Distribution-free Wilks reference calibration (`reference_calibration.py`)**: Added `wilks_tolerance_tail_count`, `wilks_tolerance_cutoffs`, `evaluate_matched_reference`, `WilksToleranceCutoff`, and `MatchedReferenceResult` for matched-null empirical ranks and finite-reference strict-tail order-statistic confidence bounds.
+
+### Changed / Clarified
+- **Corrected theoretical and diagnostic documentation**: Clarified across `README.md`, `coverage_matching.py`, and `diagnostics.py` that (i) resolved non-concordance $\tilde{\psi}(q)$ approaches 1 as $q \downarrow 0$ for finite positive counts (eliminating paired empty-half agreement), while global interior monotonicity does not hold for arbitrary deterministic classifiers prior to PAVA smoothing (Proposition 3 counterexample); and (ii) `direction_reversed` measures classifier stability ordering at unequal depth-matched retentions rather than isolating per-molecule SNR.
+- **Portability**: Removed machine-specific absolute paths from `tests/test_standard_ecosystem_and_guide.py` and `tutorials/frozen_classifier_anndata.md`.
+- **Preserved historical freezes**: Retained `protocol/protocol_v3_default.json`, `protocol/protocol_v4_default.json`, and `protocol/v4_protocol_freeze_receipt.json` byte-for-byte intact.
+
+## [4.0.0] - 2026-11-29
+
+### Added
+- **Resolved non-concordance decomposition (`coverage_matching.py`)**: Added `split_half_nonconcordance` and `SplitHalfDecomposition`, decomposing split-half classification failure on native-positive cells into count dropout $\delta(q) = P(\text{at least one half unresolved})$ and conditional lineage ambiguity $\psi_{\mathrm{res}}(q) = P(Z_1 \neq Z_2 \mid \text{both resolved})$, yielding resolved non-concordance $\tilde{\psi}(q) = 1 - P(Z_1 = Z_2 \neq \mathrm{UNRESOLVED}) = \delta(q) + (1 - \delta(q))\psi_{\mathrm{res}}(q)$ (which approaches 1 as $q \downarrow 0$ and removes paired unresolved agreement; note corrected in v4.1.0 that interior monotonicity is enforced by PAVA rather than guaranteed for all classifiers).
+- **Pre-analytic residual disagreement & ordering-flag auditing (`coverage_matching.py`, `diagnostics.py`)**: Added `compute_residual_disagreement` (computing $\Delta\tilde{\psi}$ and the depth-matched stability ordering flag `direction_reversed`; note clarified in v4.1.0 with equal-retention `direction_reversed_common_q`), `expected_half_empty_fraction`, `audit_colocalization_warnings` (enforcing joint `depth_ratio <= 0.15 AND snr_proxy_fold >= 3.0` blocking criteria), and `recommend_matching_strategy`.
+- **Automatic one-sided fallback on clamping (`coverage_matching.py`)**: Added `auto_onesided_on_clamp` in `match_split_half_coverage` to switch from clamped two-sided (`q0 = 0.75`) to one-sided (`q0 = 1.00`) anchoring when unclamped.
+- **Cluster-robust finite-sample inference (`cluster_inference.py`)**: Added exact/Monte Carlo `cluster_sign_flip_test` with test-inversion confidence intervals, `holm_adjust`, and `wild_cluster_bootstrap_interaction` for multi-track heterogeneity testing.
+- **Frozen Protocol v4.0 (`standardize.py`, `protocol/protocol_v4_default.json`)**: Added `DEFAULT_PROTOCOL_V4` and `get_default_protocol_v4` while preserving `DEFAULT_PROTOCOL_V3` unchanged for historical reproducibility.
+
 ## [3.0.0] - 2026-11-25
 
 ### Changed

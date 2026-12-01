@@ -8,8 +8,8 @@
 
 可从任意工作目录运行，`--out-dir` 必须指向尚不存在的目录。下面是本工作区的 PowerShell 命令；重新运行时更换输出目录名：
 
-```powershell
-& 'C:\Users\13264\anaconda3\python.exe' -B -X utf8 'C:\Reproducution\software\spatial_membership_audit\examples\frozen_classifier_anndata.py' --out-dir 'C:\Reproducution\review\my_frozen_classifier_tutorial_run'
+```bash
+python -B -X utf8 examples/frozen_classifier_anndata.py --out-dir ./my_frozen_classifier_tutorial_run
 ```
 
 跨机器使用时，将解释器、脚本与输出目录改为自己的路径。完整源码是 [frozen_classifier_anndata.py](../examples/frozen_classifier_anndata.py)。下面各节是它的步骤与解释；可运行脚本包含导入、输入构造、保存读回及检查，不要求从零散片段补全程序。

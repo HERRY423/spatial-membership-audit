@@ -137,7 +137,7 @@ class TestStandardizeScverseAPI(unittest.TestCase):
         self.assertTrue(np.all(np.isfinite(res.table["r_est"])))
 
     def test_v3_frozen_default_protocol_and_stratified_probe(self):
-        self.assertEqual(__version__, "3.0.0")
+        self.assertEqual(__version__, "4.1.0")
         p = DEFAULT_PROTOCOL_V3
         self.assertEqual(p["protocol_version"], "3.0.0")
         self.assertEqual(p["primary_cross_platform"]["mode"], "split_half")

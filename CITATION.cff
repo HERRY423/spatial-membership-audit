@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use spatial-membership-audit in your research, please cite this software release."
 type: software
-title: "spatial-membership-audit: Rarefaction-extrapolation, conditional coverage matching, joint-permutation DUA inference, and stability weighting for spatial colocalization"
-version: "3.0.0"
+title: "spatial-membership-audit: Classifier-aware coverage standardization, pre-analytic diagnostic auditing, cluster-robust inference, and stability weighting for spatial colocalization"
+version: "4.1.0"
 license: MIT
 keywords:
   - spatial transcriptomics
